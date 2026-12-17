@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RutaMoto | Optimizador de entregas</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header><div class="brand"><span class="mark">RM</span><div><h1>RutaMoto</h1><p>Optimizador de entregas · Moto eléctrica</p></div></div><span class="pill">Beta · Lima y Perú</span></header>
+<main>
+<section class="panel controls">
+  <h2>Planifica tu recorrido</h2>
+  <p class="muted">Indica dónde empiezas y carga tus entregas. La app ordenará los destinos y terminará en la última entrega.</p>
+  <label for="origin">Punto de partida</label>
+  <input id="origin" placeholder="Ej. Av. Arequipa 1234, Miraflores, Lima">
+  <div class="row">
+    <div class="grow"><label for="addresses">Direcciones de entrega</label><textarea id="addresses" rows="7" placeholder="Una dirección por línea&#10;Av. Javier Prado 123, San Isidro, Lima&#10;Jr. de la Unión 456, Cercado de Lima"></textarea></div>
+  </div>
+  <div class="actions">
+    <label class="filebtn">Importar Excel (.xlsx/.xls/.csv)<input id="file" type="file" accept=".xlsx,.xls,.csv"></label>
+    <button class="secondary" id="sample">Cargar ejemplo</button>
+    <button class="secondary" id="clear">Limpiar</button>
+  </div>
+  <p class="hint">Excel: coloca una dirección por fila. Se reconoce una columna llamada “direccion”, “dirección”, “address” o “destino”; si no, se usa la primera columna.</p>
+  <div class="config">
+    <div><label for="limit">Máximo de entregas por cálculo</label><select id="limit"><option value="15">15 puntos</option><option value="25" selected>25 puntos</option><option value="40">40 puntos (puede tardar más)</option></select></div>
+    <div><label>Final del recorrido</label><div class="fixed">Última entrega (sin retorno)</div></div>
+  </div>
+  <button class="primary" id="plan">Geocodificar y optimizar ruta</button>
+  <div id="status" class="status" role="status">Listo para recibir tus destinos.</div>
+</section>
+<section class="panel map-panel">
+  <div class="map-head"><div><h2>Mapa de entregas</h2><p class="muted" id="mapSub">Los puntos aparecerán aquí.</p></div><button class="secondary" id="fit">Ver ruta completa</button></div>
+  <div id="map"></div>
+  <div class="stats" id="stats"><div><strong>—</strong><span>Distancia</span></div><div><strong>—</strong><span>Tiempo estimado</span></div><div><strong>—</strong><span>Entregas</span></div></div>
+  <div class="result-head"><h3>Orden recomendado</h3><button class="secondary" id="download" disabled>Descargar CSV</button></div>
+  <ol id="ordered" class="ordered"><li class="empty">Aún no hay una ruta calculada.</li></ol>
+  <button class="primary" id="maps" disabled>Abrir recorrido en Google Maps</button>
+</section>
+</main>
+<footer>Las direcciones se buscan con OpenStreetMap. El trazado usa OSRM en modo conducción; es una aproximación para moto, no considera restricciones específicas para motocicletas, tráfico en vivo ni autonomía de batería.</footer>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="app.js"></script>
+</body></html>
