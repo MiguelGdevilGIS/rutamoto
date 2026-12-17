@@ -104,7 +104,6 @@ app.get('/api/geocode', async (req, res) => {
     const url = new URL('https://photon.komoot.io/api/');
     url.searchParams.set('q', q + ', Perú');
     url.searchParams.set('limit', '1');
-    url.searchParams.set('lang', 'es');
     const response = await fetch(url, {
       headers: {
         'User-Agent': 'RutaMoto/2.2 (route planning application)',
