@@ -63,6 +63,9 @@ app.put('/api/history/:date', async (req, res) => {
 app.get('/api/geocode', async (req, res) => {
   const q = String(req.query.q || '').trim();
   if (!q) return res.status(400).json({ error: 'Falta la dirección para buscar.' });
+
+  // Proveedor principal: Nominatim. Respaldo: Photon (datos OpenStreetMap).
+  const errors = [];
   try {
     const url = new URL('https://nominatim.openstreetmap.org/search');
     url.searchParams.set('format', 'jsonv2');
@@ -70,18 +73,79 @@ app.get('/api/geocode', async (req, res) => {
     url.searchParams.set('countrycodes', 'pe');
     url.searchParams.set('q', q);
     const response = await fetch(url, {
-      headers: { 'User-Agent': 'RutaMoto/2.1 (route planning app)', 'Accept-Language': 'es' },
-      signal: AbortSignal.timeout(20000)
+      headers: {
+        'User-Agent': 'RutaMoto/2.2 (route planning application)',
+        'Accept': 'application/json',
+        'Accept-Language': 'es-PE,es;q=0.9'
+      },
+      signal: AbortSignal.timeout(12000)
     });
-    if (!response.ok) return res.status(502).json({ error: 'El servicio de direcciones no respondió. Intenta nuevamente.' });
-    const results = await response.json();
-    if (!results.length) return res.status(404).json({ error: `No se encontró: ${q}` });
-    return res.json({ name: q, lat: Number(results[0].lat), lon: Number(results[0].lon), display_name: results[0].display_name });
+    if (response.ok) {
+      const results = await response.json();
+      if (results.length) {
+        return res.json({
+          name: q,
+          lat: Number(results[0].lat),
+          lon: Number(results[0].lon),
+          display_name: results[0].display_name,
+          provider: 'nominatim'
+        });
+      }
+      errors.push('Nominatim: dirección no encontrada');
+    } else {
+      const body = (await response.text()).slice(0, 300);
+      errors.push(`Nominatim HTTP ${response.status}: ${body}`);
+    }
   } catch (error) {
-    console.error('Geocoding error:', error.message);
-    return res.status(502).json({ error: 'No se pudo consultar el servicio de direcciones. Revisa tu conexión e intenta otra vez.' });
+    errors.push(`Nominatim: ${error.message}`);
   }
+
+  try {
+    const url = new URL('https://photon.komoot.io/api/');
+    url.searchParams.set('q', q + ', Perú');
+    url.searchParams.set('limit', '1');
+    url.searchParams.set('lang', 'es');
+    const response = await fetch(url, {
+      headers: {
+        'User-Agent': 'RutaMoto/2.2 (route planning application)',
+        'Accept': 'application/json'
+      },
+      signal: AbortSignal.timeout(15000)
+    });
+    if (!response.ok) {
+      const body = (await response.text()).slice(0, 300);
+      errors.push(`Photon HTTP ${response.status}: ${body}`);
+    } else {
+      const data = await response.json();
+      const feature = data.features?.[0];
+      if (feature?.geometry?.coordinates?.length === 2) {
+        const [lon, lat] = feature.geometry.coordinates;
+        const props = feature.properties || {};
+        const display = [props.name, props.street, props.housenumber, props.city, props.state, props.country]
+          .filter(Boolean).join(', ');
+        return res.json({
+          name: q,
+          lat: Number(lat),
+          lon: Number(lon),
+          display_name: display || q,
+          provider: 'photon'
+        });
+      }
+      errors.push('Photon: dirección no encontrada');
+    }
+  } catch (error) {
+    errors.push(`Photon: ${error.message}`);
+  }
+
+  console.error('Geocoding providers failed:', errors.join(' | '));
+  const notFound = errors.every(e => e.toLowerCase().includes('no encontrada'));
+  return res.status(notFound ? 404 : 502).json({
+    error: notFound
+      ? `No se encontró la dirección: ${q}. Prueba agregando distrito, ciudad y Perú.`
+      : 'Los servicios de búsqueda de direcciones no están disponibles temporalmente. Intenta nuevamente en unos minutos.'
+  });
 });
+
 app.post('/api/route-table', async (req, res) => {
   const coords = req.body?.coordinates;
   if (!Array.isArray(coords) || coords.length < 2 || coords.length > 41 ||
