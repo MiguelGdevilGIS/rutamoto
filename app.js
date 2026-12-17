@@ -63,7 +63,48 @@ routeRows=ordered.slice(1).map((p,i)=>({orden:i+1,direccion:p.name,latitud:p.lat
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 $('fit').onclick=()=>{if(routeLayer)map.fitBounds(routeLayer.getBounds(),{padding:[30,30]});};
 $('download').onclick=()=>{const csv=['orden,direccion,estado,latitud,longitud',...routeRows.map(r=>[r.orden,'"'+r.direccion.replace(/"/g,'""')+'"',r.status||'pending',r.latitud,r.longitud].join(','))].join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='ruta_optimizada.csv';a.click();URL.revokeObjectURL(a.href);};
-$('maps').onclick=()=>{if(!currentRoute.length)return;const dest=currentRoute[currentRoute.length-1];const waypoints=currentRoute.slice(1,-1).map(p=>`${p.lat},${p.lon}`).join('/');let url=`https://www.google.com/maps/dir/?api=1&origin=${currentRoute[0].lat},${currentRoute[0].lon}&destination=${dest.lat},${dest.lon}&travelmode=driving`;if(waypoints)url+=`&waypoints=${encodeURIComponent(waypoints)}`;window.open(url,'_blank','noopener');};
+function googleMapsSegmentUrl(route,start,end){
+ const points=route.slice(start,end+1);
+ const params=new URLSearchParams({
+  api:'1',
+  origin:`${points[0].lat},${points[0].lon}`,
+  destination:`${points[points.length-1].lat},${points[points.length-1].lon}`,
+  travelmode:'driving'
+ });
+ const waypoints=points.slice(1,-1).map(p=>`${p.lat},${p.lon}`);
+ if(waypoints.length)params.set('waypoints',waypoints.join('|'));
+ return `https://www.google.com/maps/dir/?${params.toString()}`;
+}
+function showMapsSegments(segments){
+ const old=document.getElementById('mapsSegmentsDialog');if(old)old.remove();
+ const overlay=document.createElement('div');overlay.id='mapsSegmentsDialog';
+ Object.assign(overlay.style,{position:'fixed',inset:'0',zIndex:'99999',background:'rgba(0,0,0,.55)',display:'flex',alignItems:'center',justifyContent:'center',padding:'16px'});
+ const panel=document.createElement('div');
+ Object.assign(panel.style,{background:'#fff',color:'#222',width:'min(520px,100%)',maxHeight:'85vh',overflowY:'auto',borderRadius:'14px',padding:'20px',boxShadow:'0 12px 40px rgba(0,0,0,.3)'});
+ const title=document.createElement('h2');title.textContent='Recorrido dividido para Google Maps';title.style.margin='0 0 8px';
+ const info=document.createElement('p');info.textContent='Google Maps limita la cantidad de paradas por recorrido en celulares. Abre los tramos en orden; cada tramo comienza donde terminó el anterior.';info.style.lineHeight='1.45';
+ const list=document.createElement('div');Object.assign(list.style,{display:'grid',gap:'10px'});
+ segments.forEach((seg,i)=>{
+  const a=document.createElement('a');a.href=seg.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=`Abrir tramo ${i+1}: ${seg.from} → ${seg.to}`;
+  Object.assign(a.style,{display:'block',padding:'12px',border:'1px solid #ddd',borderRadius:'9px',color:'#087f8c',fontWeight:'700',textDecoration:'none'});
+  list.appendChild(a);
+ });
+ const close=document.createElement('button');close.type='button';close.textContent='Cerrar';Object.assign(close.style,{marginTop:'14px',padding:'10px 18px',border:'0',borderRadius:'8px',background:'#e60000',color:'#fff',fontWeight:'700',cursor:'pointer'});close.onclick=()=>overlay.remove();
+ panel.append(title,info,list,close);overlay.appendChild(panel);overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});document.body.appendChild(overlay);
+}
+$('maps').onclick=()=>{
+ if(!currentRoute.length)return;
+ const maxLocationsPerSegment=5;
+ const segments=[];let start=0;
+ while(start<currentRoute.length-1){
+  const end=Math.min(start+maxLocationsPerSegment-1,currentRoute.length-1);
+  const from=currentRoute[start],to=currentRoute[end];
+  segments.push({url:googleMapsSegmentUrl(currentRoute,start,end),from:from.name||`Punto ${start+1}`,to:to.name||`Punto ${end+1}`});
+  start=end;
+ }
+ if(segments.length===1){window.open(segments[0].url,'_blank','noopener,noreferrer');return;}
+ showMapsSegments(segments);
+};
 
 // Recupera los datos de PostgreSQL al abrir RutaMoto en cualquier dispositivo.
 (async function cloudBootstrap(){

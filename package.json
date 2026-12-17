@@ -1,6 +1,6 @@
 {
   "name": "rutamoto",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "private": true,
   "description": "RutaMoto con sincronización en PostgreSQL",
   "main": "server.js",
