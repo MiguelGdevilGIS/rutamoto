@@ -57,6 +57,68 @@ app.put('/api/history/:date', async (req, res) => {
   } catch (e) { console.error(e); res.status(500).json({ error: 'No se pudo guardar el cierre' }); }
 });
 
+
+// Geocodificación y cálculo de rutas desde el backend para evitar bloqueos CORS
+// y centralizar las solicitudes a los servicios públicos.
+app.get('/api/geocode', async (req, res) => {
+  const q = String(req.query.q || '').trim();
+  if (!q) return res.status(400).json({ error: 'Falta la dirección para buscar.' });
+  try {
+    const url = new URL('https://nominatim.openstreetmap.org/search');
+    url.searchParams.set('format', 'jsonv2');
+    url.searchParams.set('limit', '1');
+    url.searchParams.set('countrycodes', 'pe');
+    url.searchParams.set('q', q);
+    const response = await fetch(url, {
+      headers: { 'User-Agent': 'RutaMoto/2.1 (route planning app)', 'Accept-Language': 'es' },
+      signal: AbortSignal.timeout(20000)
+    });
+    if (!response.ok) return res.status(502).json({ error: 'El servicio de direcciones no respondió. Intenta nuevamente.' });
+    const results = await response.json();
+    if (!results.length) return res.status(404).json({ error: `No se encontró: ${q}` });
+    return res.json({ name: q, lat: Number(results[0].lat), lon: Number(results[0].lon), display_name: results[0].display_name });
+  } catch (error) {
+    console.error('Geocoding error:', error.message);
+    return res.status(502).json({ error: 'No se pudo consultar el servicio de direcciones. Revisa tu conexión e intenta otra vez.' });
+  }
+});
+app.post('/api/route-table', async (req, res) => {
+  const coords = req.body?.coordinates;
+  if (!Array.isArray(coords) || coords.length < 2 || coords.length > 41 ||
+      coords.some(p => !Number.isFinite(Number(p.lon)) || !Number.isFinite(Number(p.lat)))) {
+    return res.status(400).json({ error: 'Coordenadas inválidas o demasiados puntos (máximo 40 entregas más el inicio).' });
+  }
+  try {
+    const joined = coords.map(p => `${Number(p.lon)},${Number(p.lat)}`).join(';');
+    const response = await fetch(`https://router.project-osrm.org/table/v1/driving/${joined}?annotations=distance,duration`, { signal: AbortSignal.timeout(30000) });
+    if (!response.ok) return res.status(502).json({ error: 'El servicio de distancias no respondió. Intenta con menos destinos.' });
+    const data = await response.json();
+    if (data.code !== 'Ok' || !data.distances) return res.status(502).json({ error: 'No se pudo calcular la matriz de distancias viales.' });
+    return res.json({ distances: data.distances });
+  } catch (error) {
+    console.error('Route table error:', error.message);
+    return res.status(502).json({ error: 'Error consultando el servicio de distancias. Intenta nuevamente.' });
+  }
+});
+app.post('/api/route', async (req, res) => {
+  const coords = req.body?.coordinates;
+  if (!Array.isArray(coords) || coords.length < 2 || coords.length > 41 ||
+      coords.some(p => !Number.isFinite(Number(p.lon)) || !Number.isFinite(Number(p.lat)))) {
+    return res.status(400).json({ error: 'Coordenadas inválidas para trazar la ruta.' });
+  }
+  try {
+    const joined = coords.map(p => `${Number(p.lon)},${Number(p.lat)}`).join(';');
+    const response = await fetch(`https://router.project-osrm.org/route/v1/driving/${joined}?overview=full&geometries=geojson&steps=false`, { signal: AbortSignal.timeout(30000) });
+    if (!response.ok) return res.status(502).json({ error: 'El servicio de trazado no respondió.' });
+    const data = await response.json();
+    if (data.code !== 'Ok' || !data.routes?.length) return res.status(502).json({ error: 'No existe un recorrido vial continuo entre esos puntos.' });
+    return res.json(data);
+  } catch (error) {
+    console.error('Route geometry error:', error.message);
+    return res.status(502).json({ error: 'Error consultando el trazado vial. Intenta nuevamente.' });
+  }
+});
+
 app.use(express.static(path.join(__dirname)));
 app.get('*', (_req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 const port = process.env.PORT || 3000;

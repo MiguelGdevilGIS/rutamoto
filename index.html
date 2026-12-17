@@ -9,6 +9,14 @@
 <body>
 <header><div class="brand"><span class="mark">RM</span><div><h1>RutaMoto</h1><p>Optimizador de entregas · Moto eléctrica</p></div></div><span class="pill">Beta · Lima y Perú</span></header>
 <main>
+<section class="panel dashboard">
+  <div class="dash-title"><div><h2>Resumen de la jornada</h2><p class="muted">Seguimiento de entregas y ganancias del día.</p></div><div class="day-tools"><label for="workDate">Fecha de trabajo</label><input id="workDate" type="date"></div></div>
+  <div class="config"><div><label for="packageCount">Paquetes asignados</label><input id="packageCount" type="number" min="1" value="30"></div><div><label for="payRate">Pago por entrega (S/)</label><input id="payRate" type="number" min="0" step="0.10" value="1.80"></div></div>
+  <div class="dash-cards"><div class="dash-card"><span>Paquetes asignados</span><strong id="dAssigned">30</strong><small>Meta del día</small></div><div class="dash-card good"><span>Entregadas</span><strong id="dDelivered">0</strong><small>Entregas exitosas</small></div><div class="dash-card warn"><span>No encontrados</span><strong id="dFailed">0</strong><small>Visitas sin entrega</small></div><div class="dash-card money"><span>Ganancia estimada</span><strong id="dEarnings">S/ 0.00</strong><small id="dRate">S/ 1.80 por entrega</small></div></div>
+  <div class="progress-wrap"><div class="progress-label"><span>Avance de entregas</span><strong id="dProgress">0% de la meta asignada</strong></div><div class="progress"><i id="dProgressBar"></i></div><div class="dash-bottom"><span id="dProgressText">0 de 30</span><span id="dRemaining">0 pendientes en la ruta</span><span id="dUnattempted">30 paquetes aún no visitados</span></div></div>
+  <div class="history" id="history">Todavía no hay cierres guardados.</div><div class="actions"><button class="primary" id="saveDay" type="button">Guardar cierre del día</button><span id="cloudState" class="cloud-state">Conectando con la nube…</span></div>
+</section>
+
 <section class="panel controls">
   <h2>Planifica tu recorrido</h2>
   <p class="muted">Indica dónde empiezas y carga tus entregas. La app ordenará los destinos y terminará en la última entrega.</p>
